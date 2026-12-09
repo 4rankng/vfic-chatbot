@@ -28,6 +28,7 @@ const STORED_SETTINGS = {
   auth_user: "cloudfone-user",
   auth_key: { configured: true, preview: "9 ký tự" },
   recipients: ["quanly@vp.vn"],
+  ignore_phones: ["0379637289"],
   enabled: true,
 };
 
@@ -86,6 +87,13 @@ describe("CloudfoneSection", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "CloudFone AuthUser" }))
       .toHaveValue("cloudfone-user");
+    await expect
+      .element(
+        screen.getByRole("textbox", {
+          name: "Danh sách số điện thoại bỏ qua",
+        }),
+      )
+      .toHaveValue("0379637289");
     await expect.element(screen.getByText(/Cloudfone đang bật/)).toBeVisible();
   });
 
@@ -95,6 +103,7 @@ describe("CloudfoneSection", () => {
       auth_user: "",
       auth_key: { configured: false, preview: null },
       recipients: [],
+      ignore_phones: [],
       enabled: false,
     });
     const screen = await renderSection();
@@ -117,6 +126,9 @@ describe("CloudfoneSection", () => {
       .getByRole("textbox", { name: "Danh sách email người nhận" })
       .fill("quanly@vp.vn, kd@vp.vn");
     await screen
+      .getByRole("textbox", { name: "Danh sách số điện thoại bỏ qua" })
+      .fill("0379637289, 0912345678");
+    await screen
       .getByRole("textbox", { name: "CloudFone AuthUser" })
       .fill("cloudfone-user-2");
     await screen
@@ -132,6 +144,7 @@ describe("CloudfoneSection", () => {
             auth_user: "cloudfone-user-2",
             auth_key: "cf-new-key",
             recipients: ["quanly@vp.vn", "kd@vp.vn"],
+            ignore_phones: ["0379637289", "0912345678"],
           },
         ],
       ]);
@@ -154,6 +167,7 @@ describe("CloudfoneSection", () => {
         [
           {
             recipients: ["quanly@vp.vn"],
+            ignore_phones: ["0379637289"],
             enabled: false,
           },
         ],

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNotify } from "ra-core";
-import { Clock, FileText, Mail, PhoneCall } from "lucide-react";
+import { Clock, FileText, Mail, PhoneCall, PhoneOff } from "lucide-react";
 
 import { Button } from "@/components/base/buttons/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,6 +46,9 @@ export const CloudfoneSection = ({
   const [authUserDraft, setAuthUserDraft] = useState<string | null>(null);
   const [authKeyDraft, setAuthKeyDraft] = useState("");
   const [recipientsDraft, setRecipientsDraft] = useState<string | null>(null);
+  const [ignorePhonesDraft, setIgnorePhonesDraft] = useState<string | null>(
+    null,
+  );
   const [enabledDraft, setEnabledDraft] = useState<boolean | null>(null);
 
   const settingsQuery = useQuery<CloudfoneSettings>({
@@ -72,6 +75,7 @@ export const CloudfoneSection = ({
       setAuthUserDraft(null);
       setAuthKeyDraft("");
       setRecipientsDraft(null);
+      setIgnorePhonesDraft(null);
       setEnabledDraft(null);
       queryClient.setQueryData(cloudfoneSettingsKey, data);
       notify(
@@ -124,6 +128,13 @@ export const CloudfoneSection = ({
   const enabled = enabledDraft ?? settings?.enabled ?? false;
   const trimmedAuthKey = authKeyDraft.trim();
 
+  const storedIgnorePhones = settings?.ignore_phones ?? [];
+  const ignorePhonesValue = ignorePhonesDraft ?? storedIgnorePhones.join(",\n");
+  const parsedIgnorePhones = ignorePhonesValue
+    .split(/[,\n]/)
+    .map((phone) => phone.trim())
+    .filter(Boolean);
+
   const parsedRecipients = recipientsValue
     .split(/[,\n]/)
     .map((email) => email.trim())
@@ -135,11 +146,15 @@ export const CloudfoneSection = ({
   const recipientsChanged =
     recipientsDraft !== null &&
     recipientsValue.trim() !== storedRecipients.join(", ");
+  const ignorePhonesChanged =
+    ignorePhonesDraft !== null &&
+    ignorePhonesValue.trim() !== storedIgnorePhones.join(", ");
   const dirty =
     serviceNameChanged ||
     authUserChanged ||
     Boolean(trimmedAuthKey) ||
     recipientsChanged ||
+    ignorePhonesChanged ||
     enabledDraft !== null;
 
   const configuredFields = [
@@ -169,6 +184,7 @@ export const CloudfoneSection = ({
       ...(authUserChanged ? { auth_user: authUserValue.trim() } : {}),
       ...(trimmedAuthKey ? { auth_key: trimmedAuthKey } : {}),
       recipients: parsedRecipients,
+      ignore_phones: parsedIgnorePhones,
       ...(enabledDraft !== null ? { enabled: enabledDraft } : {}),
     });
   };
@@ -397,6 +413,37 @@ export const CloudfoneSection = ({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Danh sách số điện thoại bỏ qua (full width, optional, non-gating) */}
+          <div className="flex flex-col gap-1.5 p-3 rounded-lg border border-border/60 bg-muted/20">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <PhoneOff className="size-3.5 text-muted-foreground" />
+                <label
+                  htmlFor="cloudfone_ignore_phones"
+                  className="text-body-sm font-medium text-foreground"
+                >
+                  Danh sách số điện thoại bỏ qua
+                </label>
+              </div>
+              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                {parsedIgnorePhones.length} số
+              </span>
+            </div>
+            <Textarea
+              id="cloudfone_ignore_phones"
+              value={ignorePhonesValue}
+              onChange={(event) => setIgnorePhonesDraft(event.target.value)}
+              placeholder={"0379637289\n0987654321"}
+              rows={3}
+              className="font-mono text-xs leading-relaxed resize-none bg-background"
+            />
+            <p className="text-body-xs text-text-substandard">
+              Phân tách bằng dấu phẩy hoặc xuống dòng. Cuộc gọi từ các số này
+              không được tính vào báo cáo tổng đài hàng ngày và không gửi cho AI
+              phân tích (dành cho số test thiết bị).
+            </p>
           </div>
 
           {/* Action & Status Strip */}

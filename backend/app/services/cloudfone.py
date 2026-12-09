@@ -834,6 +834,33 @@ async def _default_fetcher(client: CloudfoneClient, day: date) -> list[CallRecor
     return await client.fetch_daily_calls(day=day)
 
 
+def _canonical_phone(raw: str) -> str:
+    """Digits only, with the ``+84``/``84`` VN prefix folded to ``0``.
+
+    Mirrors ``app/graph/grounding._normalize_phone`` but re-implemented here:
+    ``app/services`` must not import ``app/graph`` (architecture boundary).
+    """
+    digits = re.sub(r"\D", "", raw or "")
+    if digits.startswith("84") and len(digits) > 9:
+        digits = "0" + digits[2:]
+    return digits
+
+
+def filter_ignored_calls(
+    calls: list[CallRecord], ignore_phones: tuple[str, ...] | list[str]
+) -> list[CallRecord]:
+    """Drop calls whose caller is on the admin ignore list (digits; +84 folded to 0).
+
+    Matching is on ``caller`` only — the inbound customer number; ``agent`` is
+    an internal extension, and Outbound/Local directions never reach this list
+    (``group_call_logs`` drops them). An empty caller never matches.
+    """
+    ignore = {_canonical_phone(phone) for phone in ignore_phones} - {""}
+    if not ignore:
+        return calls
+    return [call for call in calls if _canonical_phone(call.caller) not in ignore]
+
+
 async def run_cloudfone_insights(
     db: AsyncSession,
     *,
@@ -896,6 +923,10 @@ async def run_cloudfone_insights(
         logger.warning("cloudfone insights fetch failed: %s", exc)
         await _record_day_error(db, day, str(exc))
         return CloudfoneInsightsResult(status=STATUS_UNCONFIGURED, error=str(exc))
+
+    # The admin ignore list applies before everything downstream (stats,
+    # transcripts, STT, LLM, DOCX/HTML): a day of only ignored calls is empty.
+    calls = filter_ignored_calls(calls, cfg.ignore_phones)
 
     if not calls:
         await _record_day_checked(db, day, call_count=0)

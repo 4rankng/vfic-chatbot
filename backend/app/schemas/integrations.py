@@ -587,6 +587,9 @@ class CloudfoneIntegrationSettingsOut(BaseModel):
     auth_user: str
     auth_key: SecretStatus
     recipients: list[str]
+    # Optional caller ignore list: calls from these numbers stay out of the
+    # daily report and the AI insights.
+    ignore_phones: list[str]
     # The whole feature is off unless all three credentials AND the recipient
     # list are set.
     enabled: bool
@@ -601,6 +604,8 @@ class CloudfoneIntegrationSettingsUpdate(BaseModel):
     auth_user: str | None = Field(default=None, min_length=1, max_length=256)
     auth_key: str | None = Field(default=None, min_length=1, max_length=4096)
     recipients: list[str] | None = None
+    # Optional, non-gating: an empty/omitted list reports every call.
+    ignore_phones: list[str] | None = None
     enabled: bool | None = None
 
 

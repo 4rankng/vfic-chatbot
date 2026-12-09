@@ -188,6 +188,8 @@ export type CloudfoneSettings = {
   auth_user: string;
   auth_key: SecretStatus;
   recipients: string[];
+  /** Optional caller ignore list: their calls stay out of the daily report and the AI. */
+  ignore_phones: string[];
   /** False unless all three credentials AND the recipient list are both set. */
   enabled: boolean;
 };
@@ -198,6 +200,7 @@ export type CloudfoneSettingsUpdate = {
   auth_user?: string;
   auth_key?: string;
   recipients?: string[];
+  ignore_phones?: string[];
   enabled?: boolean;
 };
 

@@ -69,10 +69,12 @@ from app.services.integration_settings.providers.cloudfone import (
     CLOUDFONE_AUTH_KEY,
     CLOUDFONE_AUTH_USER,
     CLOUDFONE_ENABLED,
+    CLOUDFONE_IGNORE_PHONES,
     CLOUDFONE_RECIPIENTS,
     CLOUDFONE_SERVICE_NAME,
     CLOUDFONE_SETTING_KEYS,
     CloudfoneRuntimeConfig,
+    parse_phone_ignore_list,
 )
 from app.services.integration_settings.providers.zalo import (
     ZALO_BOT_TOKEN,
@@ -123,6 +125,7 @@ __all__ = [
     "CLOUDFONE_AUTH_KEY",
     "CLOUDFONE_AUTH_USER",
     "CLOUDFONE_ENABLED",
+    "CLOUDFONE_IGNORE_PHONES",
     "CLOUDFONE_RECIPIENTS",
     "CLOUDFONE_SERVICE_NAME",
     "CLOUDFONE_SETTING_KEYS",
@@ -153,6 +156,7 @@ __all__ = [
     "EMAIL_DIGEST_SETTING_KEYS",
     "EmailDigestRuntimeConfig",
     "CloudfoneRuntimeConfig",
+    "parse_phone_ignore_list",
     "parse_recipients",
     "CustomLlmRuntimeConfig",
     "JevRuntimeConfig",

@@ -13,6 +13,7 @@ re-running it is idempotent.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -34,6 +35,9 @@ CLOUDFONE_AUTH_KEY = "cloudfone_auth_key"
 # stored a key before the split — it rides as AuthKey until re-saved.
 CLOUDFONE_API_KEY = "cloudfone_api_key"
 CLOUDFONE_RECIPIENTS = "cloudfone_recipients"
+# Admin ignore list of caller phone numbers (comma/newline separated typed
+# entries): calls from these numbers never enter the daily report or the AI.
+CLOUDFONE_IGNORE_PHONES = "cloudfone_ignore_phones"
 # Admin on/off switch for the daily insights send ("1"/"0"; unset = off).
 CLOUDFONE_ENABLED = "cloudfone_enabled"
 
@@ -43,6 +47,7 @@ CLOUDFONE_SETTING_KEYS = (
     CLOUDFONE_AUTH_KEY,
     CLOUDFONE_API_KEY,
     CLOUDFONE_RECIPIENTS,
+    CLOUDFONE_IGNORE_PHONES,
     CLOUDFONE_ENABLED,
 )
 
@@ -54,8 +59,39 @@ API_FIELD_TO_SETTING_KEY = {
     "auth_user": CLOUDFONE_AUTH_USER,
     "auth_key": CLOUDFONE_AUTH_KEY,
     "recipients": CLOUDFONE_RECIPIENTS,
+    "ignore_phones": CLOUDFONE_IGNORE_PHONES,
     "enabled": CLOUDFONE_ENABLED,
 }
+
+# One phone entry: starts with a digit or "+", then digits and the usual
+# separators. Deliberately not the email regex — this list holds phone numbers.
+_PHONE_PART_RE = re.compile(r"[+\d][\d\s.\-]*")
+
+
+def parse_phone_ignore_list(raw: str | list[str] | None) -> list[str]:
+    """Normalize the ignore list: comma/newline separated, trimmed, deduped.
+
+    Order-preserving dedupe; empties dropped. Entries are stored typed —
+    canonicalization (+84 → 0, digits only) happens at match time in the
+    daily pipeline.
+    """
+    if raw is None:
+        return []
+    parts = (
+        [part for value in raw for part in value.split(",")]
+        if isinstance(raw, list)
+        else raw.replace("\n", ",").split(",")
+    )
+    seen: list[str] = []
+    for part in parts:
+        phone = part.strip()
+        if not phone:
+            continue
+        if not _PHONE_PART_RE.fullmatch(phone):
+            raise ValidationError(f"Số điện thoại không hợp lệ: {phone}")
+        if phone not in seen:
+            seen.append(phone)
+    return seen
 
 
 @dataclass(frozen=True)
@@ -64,6 +100,8 @@ class CloudfoneRuntimeConfig:
     auth_user: str = ""
     auth_key: str = ""
     recipients: tuple[str, ...] = ()
+    # Optional and non-gating: an empty list simply reports every call.
+    ignore_phones: tuple[str, ...] = ()
     enabled: bool = False
 
 
@@ -107,6 +145,7 @@ class CloudfoneSettingsMixin:
             # as AuthKey until the admin saves the split credentials.
             auth_key=stored.get(CLOUDFONE_AUTH_KEY) or stored.get(CLOUDFONE_API_KEY) or "",
             recipients=tuple(parse_recipients(stored.get(CLOUDFONE_RECIPIENTS))),
+            ignore_phones=tuple(parse_phone_ignore_list(stored.get(CLOUDFONE_IGNORE_PHONES))),
             # Unset row = off: this integration is opt-in, unlike the digest
             # whose owner wanted the daily send running out of the box.
             enabled=raw_enabled in {"1", "true", "yes", "on"},
@@ -119,6 +158,7 @@ class CloudfoneSettingsMixin:
             "auth_user": cfg.auth_user,
             "auth_key": _secret_status(cfg.auth_key),
             "recipients": list(cfg.recipients),
+            "ignore_phones": list(cfg.ignore_phones),
             # Effective state: the admin toggle AND all three credentials AND
             # somewhere to send to — a toggle-on without any of those can't
             # deliver, so the view reports off and the status line explains why.
@@ -135,9 +175,10 @@ class CloudfoneSettingsMixin:
         """Validate + persist the admin-editable Cloudfone fields; returns the view.
 
         ``values`` uses the API field names (``service_name``, ``auth_user``,
-        ``auth_key``, ``recipients``, ``enabled``) — the names the settings
-        page sends. Anything outside ``API_FIELD_TO_SETTING_KEY`` is rejected,
-        so a typo cannot write an arbitrary integration row.
+        ``auth_key``, ``recipients``, ``ignore_phones``, ``enabled``) — the
+        names the settings page sends. Anything outside
+        ``API_FIELD_TO_SETTING_KEY`` is rejected, so a typo cannot write an
+        arbitrary integration row.
         """
         unknown = set(values) - set(API_FIELD_TO_SETTING_KEY)
         if unknown:
@@ -169,6 +210,18 @@ class CloudfoneSettingsMixin:
                 is_secret=False,
             )
             changed.append(CLOUDFONE_RECIPIENTS)
+
+        if "ignore_phones" in values:
+            ignore_phones = parse_phone_ignore_list(
+                cast("str | list[str] | None", values.get("ignore_phones"))
+            )
+            await self._write_setting(
+                CLOUDFONE_IGNORE_PHONES,
+                ",".join(ignore_phones),
+                actor_id=actor_id,
+                is_secret=False,
+            )
+            changed.append(CLOUDFONE_IGNORE_PHONES)
 
         if "enabled" in values:
             enabled = bool(values.get("enabled"))

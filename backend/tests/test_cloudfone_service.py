@@ -1066,6 +1066,72 @@ async def test_run_transcribes_summarizes_and_sends_the_letter(monkeypatch):
     assert len(att.content) > 20000
 
 
+async def test_run_drops_ignored_caller_from_report_and_ai(monkeypatch):
+    """The admin ignore list filters before everything downstream: stats,
+    transcript download/STT, LLM insights, DOCX and the email body all work on
+    the kept calls only — the ignored caller's number must not appear anywhere."""
+    import io
+
+    import docx
+
+    moment = datetime(2026, 10, 2, 1, 0, tzinfo=timezone.utc)
+    seen_audio: list[bytes] = []
+
+    async def fetcher(_day):
+        return group_call_logs(REAL_DAY_LOGS)
+
+    async def download(url: str) -> bytes:
+        return url.encode()
+
+    async def summarizer(system: str, user: str) -> str:
+        if system is cloudfone_module.DAILY_INSIGHTS_SYSTEM_PROMPT:
+            return "– Cần theo dõi các cuộc gọi nhỡ trong ngày."
+        return "Khách hỏi về giá dịch vụ."
+
+    sent: dict = {}
+
+    async def sender(**kwargs):
+        sent.update(kwargs)
+        return "resend-id-1"
+
+    monkeypatch.setattr(cloudfone_module, "download_recording", download)
+    result = await run_cloudfone_insights(
+        None,
+        now=moment,
+        settings_service=_FakeSettingsService(
+            _cloudfone_cfg(ignore_phones=("0364489026",)),
+            EmailDigestRuntimeConfig(resend_api_key="resend-key"),
+        ),
+        summarizer=summarizer,
+        fetcher=fetcher,
+        transcriber=_fake_transcriber(seen_audio),
+        sender=sender,
+    )
+
+    assert result.status == STATUS_SENT
+    # 7 fetched calls minus the 3 from the ignored caller (2 missed + 1 answered).
+    assert result.transcript_count == 3
+    assert result.transcribed_count == 3
+    # The ignored 08:35 recording is never downloaded.
+    assert len(seen_audio) == 3
+    html = sent["html"]
+    assert (
+        "Tổng cuộc gọi: 4 · Trả lời: 3 (75.0%) · Nhỡ: 1 · Thời gian trò chuyện TB: 1p17s"
+        in html
+    )
+    assert "Cuộc gọi nhỡ: 16:41 — 0902065233" in html
+    assert "0364489026" not in html
+    att = sent["attachments"][0]
+    assert att.filename == "Bao-cao-tong-dai-20261001.docx"
+    doc = docx.Document(io.BytesIO(att.content))
+    all_text = (
+        " ".join(p.text for p in doc.paragraphs)
+        + " "
+        + " ".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
+    )
+    assert "0364489026" not in all_text
+
+
 async def test_run_transcriber_failure_isolates_the_call(monkeypatch):
     async def fetcher(_day):
         return group_call_logs(REAL_DAY_LOGS)

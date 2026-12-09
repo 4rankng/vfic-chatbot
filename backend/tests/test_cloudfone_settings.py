@@ -13,6 +13,7 @@ from app.services.integration_settings import (
     CLOUDFONE_AUTH_KEY,
     CLOUDFONE_AUTH_USER,
     CLOUDFONE_ENABLED,
+    CLOUDFONE_IGNORE_PHONES,
     CLOUDFONE_RECIPIENTS,
     CLOUDFONE_SERVICE_NAME,
     IntegrationSettingsService,
@@ -104,6 +105,16 @@ async def test_resolve_stored_first_and_parses_rows():
     assert config.auth_key == "cf-key-123"
     assert config.recipients == ("ops@vp.vn", "hr@vp.vn")
     assert config.enabled is True
+
+
+async def test_resolve_parses_the_ignore_list_typed_and_deduped():
+    """Typed entries survive round-trip (canonicalization happens at match
+    time); duplicates collapse order-preserving."""
+    db = _MutableDb(
+        [_Row(CLOUDFONE_IGNORE_PHONES, "0379637289, 0379637289, +84 902 065 233")]
+    )
+    config = await _service(db).resolve_cloudfone()
+    assert config.ignore_phones == ("0379637289", "+84 902 065 233")
 
 
 async def test_resolve_falls_back_to_the_legacy_single_key_row():
@@ -226,6 +237,22 @@ async def test_update_rejects_unknown_fields():
 async def test_update_rejects_invalid_recipients():
     with pytest.raises(ValidationError):
         await _service(_MutableDb()).update_cloudfone({"recipients": ["khong-phai-email"]}, actor_id=None)
+
+
+async def test_update_persists_the_ignore_list_without_empties():
+    db = _MutableDb()
+    view = await _service(db).update_cloudfone(
+        {"ignore_phones": ["0379637289", ""]}, actor_id=1
+    )
+    assert view["ignore_phones"] == ["0379637289"]
+    stored = {row.key: row for row in db.rows.values()}
+    assert stored[CLOUDFONE_IGNORE_PHONES].encrypted_value == "0379637289"
+    assert stored[CLOUDFONE_IGNORE_PHONES].is_secret is False
+
+
+async def test_update_rejects_invalid_ignore_phones():
+    with pytest.raises(ValidationError):
+        await _service(_MutableDb()).update_cloudfone({"ignore_phones": ["abc123"]}, actor_id=None)
 
 
 async def test_update_off_writes_explicit_zero():
