@@ -5852,6 +5852,119 @@ async def test_live_remainder_creates_exactly_one_placeholder_after_grounding(
     assert state.pending_message_id == 555
 
 
+def _complete_remainder(stream, conv, state, early, svc, **overrides):
+    import app.graph.progressive as prog
+
+    kwargs = dict(
+        early=early,
+        stream=stream,
+        full_text=stream.raw,
+        state=state,
+        deps=SimpleNamespace(),
+        conv=conv,
+        svc=svc,
+        timings={},
+        lock_owner=None,
+        recipient_id=None,
+        allowed_text="",
+        started=0.0,
+        outcome_label="agent",
+        faq_metadata=None,
+        manifest_policy=None,
+        allow_recruitment_fast_lane=True,
+        pending_kwargs={},
+        t0=0.0,
+    )
+    kwargs.update(overrides)
+    return prog._complete_progressive_prefix(**kwargs)
+
+
+@pytest.mark.asyncio
+async def test_staff_phone_in_remainder_is_suppressed_even_when_the_kb_held_it():
+    """A stale staff number the KB still carries never reaches the candidate."""
+    conv, state, early, stream, svc = _progressive_fixture(
+        remainder=" Anh gọi chị Minh Anh 0372294135 nhé ạ."
+    )
+    stream.evidence = ["KB contacts: Ms. Minh Anh — SĐT 0372294135"]
+
+    remainder, outcome = await _complete_remainder(stream, conv, state, early, svc)
+
+    assert (remainder, outcome) == ("", None)
+    assert svc.pending_created == 0
+
+
+@pytest.mark.asyncio
+async def test_support_oa_remainder_keeps_its_stored_hotline():
+    """The support OA's own hotline is not subject to the recruitment allowlist."""
+    conv, state, early, stream, svc = _progressive_fixture(
+        remainder=" Anh/chị gọi hotline 02256548788 để được hỗ trợ nhé ạ."
+    )
+
+    remainder, outcome = await _complete_remainder(
+        stream, conv, state, early, svc, support_oa=True
+    )
+
+    assert outcome is None
+    assert "02256548788" in remainder
+    assert svc.pending_created == 1
+
+
+@pytest.mark.asyncio
+async def test_recruitment_contact_in_remainder_needs_no_tool_evidence():
+    """The prompt's own fixed numbers are grounded even when no tool returned them."""
+    conv, state, early, stream, svc = _progressive_fixture(
+        remainder=" Anh gọi chị Thúy, số 0362248159 nhé ạ."
+    )
+
+    remainder, outcome = await _complete_remainder(stream, conv, state, early, svc)
+
+    assert outcome is None
+    assert remainder == " Anh gọi chị Thúy, số 0362248159 nhé ạ."
+    assert svc.pending_created == 1
+
+
+@pytest.mark.asyncio
+async def test_staff_phone_in_first_bubble_defers_to_the_whole_reply():
+    """The early bubble never ships a staff number; the whole-reply path owns it."""
+    import time
+
+    import app.graph.progressive as prog
+
+    # One sentence only: the first boundary past the 250-char floor must be the
+    # one that closes the staff-number clause, so the bubble carries it.
+    raw = (
+        "Dạ bên em hiện có dự án Samsung SDS Kho tại Hải Phòng, làm việc theo ca tám tiếng, "
+        "có xe đưa đón và chỗ ở ký túc xá cho người ở xa, lương cơ bản trả theo tháng và "
+        "có thêm phụ cấp tăng ca, hồ sơ chỉ cần giấy tờ tùy thân cùng sơ đồ thân duy nhất "
+        "nộp trực tiếp tại nhà máy, anh/chị muốn xem thêm dự án nào thì nhắn em nhé, "
+        "anh gọi chị Minh Anh 0372294135 nhé ạ."
+    )
+    stream = prog._ProgressiveStream()
+    stream.raw = raw
+    stream.evidence = ["KB contacts: Ms. Minh Anh — SĐT 0372294135"]
+    stream.queue.put_nowait(raw)
+    timings: dict = {}
+
+    early = await prog._await_first_bubble(
+        state=SimpleNamespace(conversation_id="conv-1", trace_id=None, user_text="xin số admin"),
+        deps=SimpleNamespace(),
+        conv=SimpleNamespace(),
+        svc=None,
+        zalo=None,
+        stream=stream,
+        lane_task=asyncio.get_running_loop().create_future(),
+        timings=timings,
+        lock_owner=None,
+        recipient_id=None,
+        allowed_text="",
+        status_task=None,
+        t0=time.monotonic(),
+    )
+
+    assert early is None
+    assert timings["progressive_first_bubble_skipped"] == "staff_phone"
+
+
 @pytest.mark.asyncio
 async def test_pleasantry_gets_a_smile_not_a_generation(monkeypatch):
     """A politeness-only message is acknowledged with an emoji, no model run.

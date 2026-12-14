@@ -9,7 +9,7 @@ from typing import Any
 from app.shared.domain.text import normalize_vietnamese_text
 from app.graph.message_values import delivery_is, sender_is
 from app.graph.prompt_context import history_line
-from app.prompts.vfic_persona import IDENTITY_AND_OPENING_RULES
+from app.prompts.vfic_persona import HUMAN_WRITING_RULES, IDENTITY_AND_OPENING_RULES
 
 
 @dataclass(frozen=True)
@@ -208,7 +208,8 @@ def build_direct_system(context: DirectContext) -> str:
         "- Chỉ xác nhận đang/còn tuyển khi kiến thức trên có bằng chứng phù hợp; nếu không có, "
         "hãy nói chưa tìm thấy thông tin đã xác minh.\n"
         "- Khi đề cập số lượng vị trí hoặc so sánh (nhiều việc nhất, lương cao nhất…), báo "
-        "**chính xác** theo kiến thức toàn văn; không ước lượng, không nói khoảng. Nếu không "
+        "chính xác theo kiến thức toàn văn; không ước lượng, không nói khoảng. Nếu không "
         "rõ con số, nói chưa tìm thấy thông tin đã xác minh.\n\n"
+        f"{HUMAN_WRITING_RULES}\n\n"
         f"{IDENTITY_AND_OPENING_RULES}"
     )

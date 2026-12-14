@@ -68,6 +68,7 @@ from app.graph.lanes import (
     _compare_income_required_args,
     _optional_policy_kwargs,
     _resolve_lane,
+    _tingting_account_conversation,
     _tingting_reset_allowed,
     _vacancy_evidence_query,
     DIRECT_HISTORY_TOKEN_BUDGET,
@@ -697,6 +698,7 @@ async def _run_turn(
                     allowed_text=contact_evidence,
                     status_task=status_task,
                     t0=t0,
+                    support_oa=_tingting_account_conversation(conv),
                 )
             except Exception:  # noqa: BLE001 — the lane still owns the turn
                 # A failure in the early sender must never break the turn: the
@@ -744,6 +746,7 @@ async def _run_turn(
                 allow_recruitment_fast_lane=allow_recruitment_fast_lane,
                 pending_kwargs=pending_kwargs,
                 t0=t0,
+                support_oa=_tingting_account_conversation(conv),
             )
             if early_outcome is not None:
                 return early_outcome

@@ -5,8 +5,8 @@ the *whole agent loop*, including the model call that authors the prose. A hit i
 one Redis read plus (paraphrase tier only) one cached embedding.
 
 Two tiers, both keyed by a ``scope`` token that folds the project scope, the
-address bucket, private intake context and the ``knowledge``/``preamble``/``jobs``
-version counters:
+address bucket, private intake context, the ``knowledge``/``preamble``/``jobs``
+version counters and the static prompt-text revision:
 
   * **exact** (``answer_cache_enabled``, default ON) — same normalized question
     (``normalize_query``: NFC + lowercase + collapsed whitespace), same scope.
@@ -244,15 +244,19 @@ async def answer_scope(
     language: str = "vi",
     intake_context: str = "",
     provider: str = "default",
+    prompt_revision: str,
 ) -> str:
     """The 32-hex scope token every answer-cache entry is keyed by.
 
     Folds everything that determines the answer apart from the question itself:
     the tenant, the reply language, the three version counters every KB/chunk,
     category/project-metadata and job-derived write already bumps, the project
-    scope, private candidate profile/intake instruction and the address bucket
-    (``anh``/``chị``) the prompt was written with. Private context only contributes
-    to the digest; it is never placed in a Redis key as plaintext.
+    scope, private candidate profile/intake instruction, the address bucket
+    (``anh``/``chị``) the prompt was written with, and the static prompt-text
+    revision (``app.graph.context._PROMPT_TEXT_REVISION``): a stored reply was
+    written under one prompt text, so a release that changes the rules or the
+    persona must not keep serving it until the TTL lapses. Private context only
+    contributes to the digest; it is never placed in a Redis key as plaintext.
     A reply written with "anh" is therefore never served in the "chị" bucket.
     """
     parts = [
@@ -266,6 +270,7 @@ async def answer_scope(
         address,
         intake_context,
         provider,
+        prompt_revision,
     ]
     return sha256("\x1f".join(parts).encode("utf-8")).hexdigest()[:32]
 

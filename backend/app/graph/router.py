@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.graph.ports import TurnDecisions
+from app.prompts.vfic_persona import VFIC_HOTLINE, VFIC_RECRUITMENT_CONTACT
 
 TurnIntent = Literal[
     "small_talk",
@@ -323,10 +324,12 @@ def routing_instruction(route: TurnRoute) -> str:
     if route.intent == "contact":
         return (
             "Ý định: hỏi liên hệ/admin/hotline/Zalo. Nếu ứng viên hỏi số điện thoại hoặc số "
-            "Zalo của bên tuyển dụng VFIC thì trả lời thẳng hotline miễn cước 1800 7228 — đây là "
-            "thông tin cố định của bên em, KHÔNG nói 'chưa có thông tin đã xác minh'. Tuyệt đối "
-            "không đưa số điện thoại của chính ứng viên làm số của bên em. Với người liên hệ khác, "
-            "phải dùng search_knowledge trước và chỉ trả lời số có trong KB."
+            f"Zalo của bên tuyển dụng VFIC thì trả lời thẳng hotline miễn cước {VFIC_HOTLINE} "
+            "— đây là thông tin cố định của bên em, KHÔNG nói 'chưa có thông tin đã xác minh'. "
+            "Tuyệt đối không đưa số điện thoại của chính ứng viên làm số của bên em. "
+            "Khi anh/chị hỏi số của người phụ trách, trả lời hotline miễn cước "
+            f"{VFIC_HOTLINE} hoặc {VFIC_RECRUITMENT_CONTACT}; không nêu số nào khác. "
+            "Câu hỏi về địa chỉ văn phòng thì dùng search_knowledge."
         )
     if route.intent == "faq_detail":
         return (

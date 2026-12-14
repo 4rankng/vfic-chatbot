@@ -143,8 +143,10 @@ _NO_CRITERIA_REPLY = (
     "không bịa dự án. "
 )
 
-_CATALOG_EMPTY_REPLY = "Hiện tôi chưa có danh mục dự án đang hoạt động để giới thiệu. Bạn vui lòng thử lại sau nhé."
-_UNAVAILABLE_REPLY = "Hiện tôi chưa thể kiểm tra danh mục dự án. Bạn vui lòng thử lại sau nhé."
+_CATALOG_EMPTY_REPLY = (
+    "Hiện em chưa có danh mục dự án đang hoạt động để giới thiệu. Anh/chị nhắn lại sau chút nhé ạ."
+)
+_UNAVAILABLE_REPLY = "Hiện em chưa thể kiểm tra danh mục dự án. Anh/chị nhắn lại sau chút nhé ạ."
 _UNKNOWN_SLUG_REPLY = "Không tìm thấy dự án với slug này."
 _NO_ORIGIN_REPLY = (
     "Chưa xác định được vị trí của anh/chị nên chưa tính được khoảng cách. "

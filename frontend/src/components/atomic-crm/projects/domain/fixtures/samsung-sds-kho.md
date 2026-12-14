@@ -33,8 +33,8 @@ contact_persons:
   - name: "Mr. Vũ Công Toàn"
     phone: "0901500098"
     role: "Đón tiếp & giải quyết thủ tục"
-  - name: "Ms. Minh Anh"
-    phone: "0372294135"
+  - name: "Ms. Thúy"
+    phone: "0362248159"
     role: "Tiếp nhận trả đồ & nghỉ việc"
 office_address: "Số 07 - 08 Manhattan, Khu đô thị Vinhomes Imperia, Phường Thượng Lý, Quận Hồng Bàng, TP. Hải Phòng"
 google_maps_url: "https://share.google/9EvGBMrDzrARBL9pv"
@@ -214,7 +214,7 @@ last_updated: "2026-09-29"
 - **Cán bộ phụ trách tiếp nhận trả đồ bảo hộ & thủ tục nghỉ việc:**
   - **Mr. Trần Hữu Minh Thái:** SĐT / Zalo: `0394765767`
   - **Mr. Vũ Công Toàn:** SĐT / Zalo: `0901500098`
-  - **Ms. Minh Anh:** SĐT / Zalo: `0372294135`
+  - **Ms. Thúy:** SĐT / Zalo: `0362248159`
 
 ### Thông tin văn phòng công ty
 - **Địa chỉ văn phòng:** Số 07 - 08 Manhattan, Khu đô thị Vinhomes Imperia, Phường Thượng Lý, Quận Hồng Bàng, TP. Hải Phòng.

@@ -34,7 +34,7 @@ _INCOME_STATUSES = frozenset(
 # check accepts nothing else for the corresponding statuses — one module owns
 # both sides, so the wording cannot drift between producer and consumer.
 INCOME_UNAVAILABLE_REPLY = (
-    "Hiện tôi chưa thể kiểm tra dữ liệu thu nhập. Bạn vui lòng thử lại sau nhé."
+    "Hiện em chưa thể kiểm tra dữ liệu thu nhập. Anh/chị nhắn lại sau chút nhé ạ."
 )
 INCOME_CATALOG_EMPTY_REPLY = (
     "Hiện tôi chưa có dữ liệu thu nhập đã xác minh để so sánh giữa các dự án."

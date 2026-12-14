@@ -382,6 +382,24 @@ async def test_route_not_job_seeking_keeps_exempt_intents_reachable() -> None:
     assert contact.reason == "contact_terms"
 
 
+def test_contact_route_hint_offers_only_the_hotline_and_thuy() -> None:
+    """The contact hint names the two approved numbers and no stale staff number."""
+    from app.graph.router import TurnRoute
+    from app.prompts.vfic_persona import VFIC_HOTLINE
+
+    hint = routing_instruction(
+        TurnRoute(
+            "contact", "knowledge_lookup", tools=("search_knowledge",), reason="contact_terms"
+        )
+    )
+
+    assert "0362248159" in hint
+    assert VFIC_HOTLINE in hint
+    assert "0372294135" not in hint
+    assert "chỉ trả lời số có trong KB" not in hint
+    assert "địa chỉ văn phòng thì dùng search_knowledge" in hint
+
+
 async def test_route_pleasantry_outranks_not_job_seeking() -> None:
     route = route_from_decisions(
         "cảm ơn nhiều nha",

@@ -40,8 +40,9 @@ from app.graph.dispatch import (
     _OWNERSHIP_REFRESH_COLUMNS,
     _record_dispatched_outcome,
 )
-from app.graph.grounding import _UngroundedContact, ground_reply
+from app.graph.grounding import _UngroundedContact, block_other_staff_phones, ground_reply
 from app.graph.ports import DirectMessageSenderPort
+from app.prompts.vfic_persona import VFIC_HOTLINE, VFIC_RECRUITMENT_CONTACT
 from app.graph.telemetry import _stamp_db, _stamp_outbound_telemetry
 from app.graph.think_strip import strip_provider_artifacts, visible_offset
 from app.graph.types import BotRunState, GraphDeps, TurnOutcome
@@ -296,6 +297,21 @@ def _contact_evidence_text(recent_messages, user_text: str) -> str:
     return "\n".join([*[body for body in bodies if body], str(user_text or "")])
 
 
+def _bubble_evidence(allowed_text: str, *, support_oa: bool) -> str:
+    """The contact whitelist for a bubble or remainder: candidate text + fixed contacts.
+
+    The agent lane's system prompt carries one channel of its own now (the
+    recruitment contact beside the hotline), and ``allowed_text`` holds only the
+    history and the current message, so a bubble quoting that number would read
+    as an invention and lose the early send. The support OA's channel is
+    DB-stored and reaches the model through its own prompt, which this whitelist
+    never sees: it is left exactly as before.
+    """
+    if support_oa:
+        return allowed_text
+    return f"{allowed_text}\n{VFIC_HOTLINE}\n{VFIC_RECRUITMENT_CONTACT}"
+
+
 async def _await_first_bubble(
     *,
     state: BotRunState,
@@ -311,6 +327,7 @@ async def _await_first_bubble(
     allowed_text: str,
     status_task,
     t0: float,
+    support_oa: bool = False,
 ) -> _EarlyBubble | None:
     """Send the first complete, useful bubble while the agent is still generating.
 
@@ -319,6 +336,8 @@ async def _await_first_bubble(
     whole-reply flow: the lane finished first, the answer never cleared the
     substance gate before the wait cap, the finalized bubble came out empty, or
     the claim lost. The turn then behaves exactly as it did before this feature.
+    ``support_oa`` marks a TingTing support turn, whose DB-stored hotline is not
+    subject to the recruitment phone allowlist.
     """
     min_offset = PROGRESSIVE_BUBBLE_MIN_CHARS
     rejected_for_substance = False
@@ -392,8 +411,9 @@ async def _await_first_bubble(
             list(stream.evidence),
             # The same text the agent was given (history + current message):
             # a channel the employee already typed in an earlier turn is not
-            # an invention, and the system prompt carries none of its own.
-            allowed_text=allowed_text,
+            # an invention. The recruitment prompt's own two numbers are added
+            # by ``_bubble_evidence``.
+            allowed_text=_bubble_evidence(allowed_text, support_oa=support_oa),
         )
         if isinstance(grounded_bubble, _UngroundedContact):
             # The bubble named a channel the evidence never had. Send nothing
@@ -404,6 +424,15 @@ async def _await_first_bubble(
                 state.conversation_id,
                 state.trace_id or "-",
             )
+            return None
+        if not support_oa and isinstance(
+            block_other_staff_phones(visible_bubble, candidate_text=allowed_text),
+            _UngroundedContact,
+        ):
+            # A staff number from stale KB text passed the evidence check because
+            # the evidence held it. Send nothing early: the whole-reply path owns
+            # the rewrite (``MiniMaxAgent._ground_or_repair``).
+            timings["progressive_first_bubble_skipped"] = "staff_phone"
             return None
         bubble_text = _finalize_user_visible_reply(
             grounded_bubble,
@@ -498,6 +527,7 @@ async def _complete_progressive_prefix(
     allow_recruitment_fast_lane: bool,
     pending_kwargs: dict,
     t0: float,
+    support_oa: bool = False,
 ) -> tuple[str, TurnOutcome | None]:
     """Terminalize the early bubble and return what is left to send.
 
@@ -600,7 +630,7 @@ async def _complete_progressive_prefix(
     grounded_remainder = ground_reply(
         remainder_raw,
         list(stream.evidence),
-        allowed_text=allowed_text,
+        allowed_text=_bubble_evidence(allowed_text, support_oa=support_oa),
     )
     if isinstance(grounded_remainder, _UngroundedContact):
         # A channel the evidence never had: suppress the remainder rather than
@@ -609,6 +639,13 @@ async def _complete_progressive_prefix(
         # delivered bubble and never touches a placeholder, so one made here
         # would be stranded PENDING until the next turn flipped it FAILED (the
         # orphaned "Đang soạn trả lời..." rows: 42 since 2026-07-14).
+        return "", None
+    if not support_oa and isinstance(
+        block_other_staff_phones(grounded_remainder, candidate_text=allowed_text),
+        _UngroundedContact,
+    ):
+        # A staff number in the remainder: same exit as above, taken before any
+        # placeholder row exists for the remainder.
         return "", None
     if not grounded_remainder.strip():
         # Grounding consumed the whole remainder: same terminal as an empty

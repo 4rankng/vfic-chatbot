@@ -264,3 +264,50 @@ async def test_build_system_prompt_cache_key_carries_the_prompt_text_revision(mo
 
     await context.build_system_prompt(_Repo())
     assert captured["suffix"] == f"default:r{context._PROMPT_TEXT_REVISION}"
+
+
+@pytest.mark.asyncio
+async def test_human_writing_rules_ride_both_lanes(monkeypatch):
+    """The voice block reaches the agent lane and the direct-context lane.
+
+    It sits after the brevity rules and before the identity rules on both, so a
+    lane that builds its own prompt cannot quietly speak without it.
+    """
+    from app.graph import context, direct_context
+    from app.prompts.vfic_persona import HUMAN_WRITING_RULES
+
+    async def _caching(factory, *, key_suffix="default"):
+        return await factory(), False
+
+    monkeypatch.setattr(context, "cached_system_prompt", _caching)
+
+    class _Repo:
+        async def active_projects_with_card(self):
+            return []
+
+    prompt, _cache_hit = await context.build_system_prompt(_Repo(), provider="zalo_oa")
+    assert HUMAN_WRITING_RULES in prompt
+    assert prompt.index(HUMAN_WRITING_RULES) > prompt.index(context._BREVITY_AND_NO_REPEAT_RULES)
+    assert prompt.index(HUMAN_WRITING_RULES) < prompt.index("DANH TÍCH VÀ CÁCH MỞ LỜI")
+
+    direct = direct_context.build_direct_system(
+        direct_context.DirectContext(
+            knowledge_base_id="kb-1", persona_body=AGENT_SYSTEM_PROMPT, knowledge_text="KB"
+        )
+    )
+    assert direct.index("QUY TẮC TRẢ LỜI") < direct.index(HUMAN_WRITING_RULES)
+    assert direct.index(HUMAN_WRITING_RULES) < direct.index("DANH TÍCH VÀ CÁCH MỞ LỜI")
+    # The lane's own rule text must not model the bold-label habit it forbids.
+    assert "**chính xác**" not in direct
+
+
+def test_runtime_rules_offer_only_hotline_and_thuy():
+    """The contact rule names the two approved numbers; the old staff number is gone."""
+    from app.graph.context import _RUNTIME_RETRIEVAL_RULES
+    from app.prompts.vfic_persona import VFIC_HOTLINE
+
+    assert VFIC_HOTLINE in _RUNTIME_RETRIEVAL_RULES
+    assert "0362248159" in _RUNTIME_RETRIEVAL_RULES
+    assert "chị Thúy" in _RUNTIME_RETRIEVAL_RULES
+    assert "0372294135" not in _RUNTIME_RETRIEVAL_RULES
+    assert "trả lời trực tiếp theo dữ liệu đó" not in _RUNTIME_RETRIEVAL_RULES

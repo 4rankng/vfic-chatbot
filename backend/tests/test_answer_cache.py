@@ -233,7 +233,7 @@ def test_shareable_reply_ignores_too_short_lead_identifiers():
 # --- answer_scope -------------------------------------------------------------
 
 
-_BASE_SCOPE_KWARGS = dict(project_scope="scope-a", address="anh")
+_BASE_SCOPE_KWARGS = dict(project_scope="scope-a", address="anh", prompt_revision="r1")
 
 
 async def _scope_with(monkeypatch, versions: dict[str, str], **overrides) -> str:
@@ -265,6 +265,7 @@ async def test_answer_scope_changes_with_every_version_counter(monkeypatch, name
         {"address": "chị"},
         {"intake_context": "candidate contact already supplied"},
         {"provider": "facebook_messenger"},
+        {"prompt_revision": "r2"},
     ],
 )
 async def test_answer_scope_changes_with_every_non_version_dimension(monkeypatch, override):

@@ -1128,7 +1128,7 @@ describe("planBriefKnowledge — the real recruiter briefs (golden)", () => {
     for (const [name, phone] of [
       ["Mr. Trần Hữu Minh Thái", "0394765767"],
       ["Mr. Vũ Công Toàn", "0901500098"],
-      ["Ms. Minh Anh", "0372294135"],
+      ["Ms. Thúy", "0362248159"],
     ] as const) {
       expect(contacts).toContain(name);
       expect(contacts).toContain(`phone: "${phone}"`);
@@ -1417,14 +1417,14 @@ describe("content-driven builders — derivation and honesty", () => {
         "Cán bộ phụ trách đón tiếp:",
         "Họ và tên: Ngọc Thảo",
         "Số điện thoại / Zalo: 0963019380",
-        "Họ và tên: Minh Anh",
-        "Số điện thoại / Zalo: 0372294135",
+        "Họ và tên: Thúy",
+        "Số điện thoại / Zalo: 0362248159",
       ].join("\n"),
     );
     expect(markdown).toContain('name: "Ngọc Thảo"');
-    expect(markdown).toContain('name: "Minh Anh"');
+    expect(markdown).toContain('name: "Thúy"');
     expect(markdown).toContain('phone: "0963019380"');
-    expect(markdown).toContain('phone: "0372294135"');
+    expect(markdown).toContain('phone: "0362248159"');
     expect(markdown).toContain('role: "Cán bộ phụ trách đón tiếp"');
   });
 

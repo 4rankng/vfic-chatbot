@@ -12,6 +12,9 @@ pure functions to close that loop:
 * ``validate_entity_grounding`` — flag property assertions in the reply about
   entities the evidence never surfaced (e.g. "Rorze không có KTX" when no tool
   returned data for Rorze). Sanitize-only: appends a hedging footer, never rewrites.
+* ``block_other_staff_phones`` — refuse a recruitment reply that states a phone
+  number other than the hotline, the recruitment contact and the candidate's own;
+  the KB can carry a stale staff number that ``validate_contact_grounding`` passes.
 
 Intentionally pure (no DB, no LLM) so :mod:`backend.tests.test_grounding` can pin
 every branch in isolation. The wiring into the agent loop is in :mod:`clients`.
@@ -25,6 +28,8 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from typing import NamedTuple
+
+from app.prompts.vfic_persona import VFIC_RECRUITMENT_CONTACT
 
 logger = logging.getLogger(__name__)
 
@@ -416,6 +421,36 @@ def validate_contact_grounding(reply: str, evidence: str) -> frozenset[str]:
     if not stated:
         return frozenset()
     return frozenset(stated - extract_contact_channels(evidence))
+
+
+# ── Recruitment phone allowlist ──────────────────────────────────────────────
+# The KB can still carry a stale staff number (a chunk the contacts revision did
+# not rewrite), and ``validate_contact_grounding`` passes whatever the evidence
+# held. On the recruitment channels the operator allows exactly two phone
+# numbers in a reply: the hotline and the recruitment contact. The tax code is
+# in the same fixed facts the model is told to quote on company-identity turns
+# and matches the phone pattern, so it is exempted explicitly.
+_ALLOWED_RECRUITMENT_PHONES: frozenset[str] = frozenset({"18007228", "0201307104"}) | (
+    extract_contact_channels(VFIC_RECRUITMENT_CONTACT)
+)
+
+
+def block_other_staff_phones(reply: str, *, candidate_text: str) -> str | _UngroundedContact:
+    """Refuse a recruitment reply that states a phone number beyond the approved ones.
+
+    ``candidate_text`` is everything credited to the candidate — history, profile
+    and the current message — so the candidate's own number echoed back is never
+    a staff phone. E-mail addresses are left to ``validate_contact_grounding``.
+    A surviving number is reported as an ungrounded contact and the caller runs
+    its one rewrite round, exactly as for an invented channel. The support OA is
+    not this check's business (its hotline is DB-stored): the caller decides
+    whether the turn is a recruitment turn.
+    """
+    stated = {channel for channel in extract_contact_channels(reply) if channel.isdigit()}
+    blocked = stated - _ALLOWED_RECRUITMENT_PHONES - extract_contact_channels(candidate_text)
+    if not blocked:
+        return reply
+    return _UngroundedContact(channels=tuple(sorted(blocked)))
 
 
 # ── Active-project payload validation ────────────────────────────────────────

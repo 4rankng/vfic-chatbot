@@ -22,6 +22,11 @@ arrive inline inside the content, so every reply passes through
   followed by ``<invoke name="search_knowledge">…`` — so the markup is parsed at
   the agent loop (where the call can still be executed) and stripped at the
   boundary (so it can never leak even when it cannot be parsed).
+
+A second, narrower pass rides the same boundary for generated replies:
+:func:`strip_ai_slop_decorations` (called by ``strip_markdown_decorations``)
+removes the mechanical shapes the human-voice rules forbid — emoji leaders,
+punctuation runs, dashes used as clause connectors — without dropping a word.
 """
 
 from __future__ import annotations
@@ -212,6 +217,34 @@ _MD_LINK_RE = re.compile(r"\[(?P<text>[^\]\n]+)\]\((?P<url>[^)\n]+)\)")
 _REPLACEMENT_RE = re.compile("\ufffd+")
 
 
+# ── AI-slop voice cleanup ───────────────────────────────────────────────────
+# The human-voice rules (``vfic_persona.HUMAN_WRITING_RULES``) forbid these
+# shapes in the prompt; the model still writes them often enough that the send
+# boundary removes the mechanical ones too. Each pattern is a decoration with a
+# plain-text reading, so no word is ever dropped. Deliberately narrow:
+#
+# * Two or more emoji opening a line are a leader ("✨🌟 Dạ ..."), not content.
+#   Arrows (U+2190–U+21FF) are excluded: "A → B" is prose. The variation
+#   selector, ZWJ and skin-tone modifiers are folded into a run so one composed
+#   emoji counts as one character.
+# * A run of three or more "!" / "?" keeps its first mark ("ạ!!!" → "ạ!").
+# * A dash with a space on both sides is a clause connector ("triệu — có xe")
+#   and becomes a comma. Hyphenated words and numeric ranges have no spaces
+#   ("08:00–18:00", "7-8 triệu"), and a dash beside a digit ("5 - 7 triệu") is a
+#   range: both stay as written.
+_EMOJI_CHAR = "[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D\U0001F3FB-\U0001F3FF]"
+_EMOJI_LEADER_RE = re.compile(rf"(?m)^[ \t]*{_EMOJI_CHAR}{{2,}}[ \t]*")
+_PUNCT_RUN_RE = re.compile(r"([!?])[!?]{2,}")
+_DASH_CONNECTOR_RE = re.compile(r"(?<=[^\s\d]) [—–-] (?=[^\s\d])")
+
+
+def strip_ai_slop_decorations(raw: str) -> str:
+    """Drop emoji leaders, punctuation runs and connector dashes; keep every word."""
+    text = _EMOJI_LEADER_RE.sub("", raw)
+    text = _PUNCT_RUN_RE.sub(r"\1", text)
+    return _DASH_CONNECTOR_RE.sub(", ", text)
+
+
 def strip_markdown_decorations(raw: str) -> str:
     """Remove markdown emphasis/code/link decorations from plain-text output.
 
@@ -219,6 +252,10 @@ def strip_markdown_decorations(raw: str) -> str:
     bubble offsets and pinned reply text are whitespace-sensitive), list
     markers and paragraph structure stay — they read naturally as plain text.
     Markdown links degrade to ``text (url)`` so the address survives.
+
+    The voice cleanup (:func:`strip_ai_slop_decorations`) runs just before the
+    final italic pass, so both the progressive bubble and the full reply pass
+    through it: this is the one send boundary for generated text.
     """
     text = _BOLD_RE.sub(lambda m: m.group("text") or m.group("under") or "", raw)
     text = _STRIKE_RE.sub(lambda m: m.group("text"), text)
@@ -227,4 +264,5 @@ def strip_markdown_decorations(raw: str) -> str:
     text = _MD_LINK_RE.sub(lambda m: f"{m.group('text')} ({m.group('url')})", text)
     text = _HEADING_RE.sub("", text)
     text = _REPLACEMENT_RE.sub("", text)
+    text = strip_ai_slop_decorations(text)
     return _ITALIC_RE.sub(lambda m: m.group("text"), text)

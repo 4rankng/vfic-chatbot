@@ -178,6 +178,30 @@ def test_strip_markdown_decorations_drops_replacement_characters():
     )
 
 
+def test_strip_markdown_decorations_removes_an_emoji_leader():
+    assert strip_markdown_decorations("✨🌟 Dạ bên em có việc nhé ạ.") == "Dạ bên em có việc nhé ạ."
+
+
+def test_strip_markdown_decorations_turns_connector_dashes_into_commas():
+    raw = "Lương 5 - 7 triệu — có xe đưa đón — tăng ca thoải mái"
+    assert strip_markdown_decorations(raw) == "Lương 5 - 7 triệu, có xe đưa đón, tăng ca thoải mái"
+
+
+def test_strip_markdown_decorations_collapses_only_long_punctuation_runs():
+    assert strip_markdown_decorations("Ca 08:00–18:00 ạ!!!") == "Ca 08:00–18:00 ạ!"
+    assert strip_markdown_decorations("Còn tuyển không ạ?!") == "Còn tuyển không ạ?!"
+
+
+def test_strip_markdown_decorations_leaves_hyphens_ranges_and_single_emoji():
+    for plain in (
+        "Bán thời gian ạ.",
+        "Ca 08:00–18:00, lương 7-8 triệu.",
+        "- Rorze: đứng máy CNC\n- Kho: đóng gói hàng",
+        "😊 Dạ bên em có việc nhé ạ.",
+    ):
+        assert strip_markdown_decorations(plain) == plain
+
+
 def test_next_sendable_offset_skips_terminators_inside_parentheses():
     """The observed production cut orphaned the ')' of '(...huyện ngoài ạ?)'."""
     from app.graph.progressive import _next_sendable_offset

@@ -159,10 +159,16 @@ TINGTING_SELF_CHECKIN_MEDIA: dict[str, dict[str, str]] = {
 # recruitment channel, and the persona.md it used to inherit introduced the
 # model as a VFIC recruiting assistant with a "get the phone number" mission.
 # Built per turn around the stored hotline: the escalation quotes it verbatim.
+# The header is exported because the agent loop keys the recruitment-only
+# contact guard on it: a turn whose system prompt opens with it serves the
+# support OA, whose own hotline is DB-stored and must never be blocked.
+TINGTING_PERSONA_HEADER = "=== VAI TRÒ ==="
+
+
 def tingting_support_persona(hotline: str) -> str:
     """The support OA's whole code persona, with the escalation reply baked in."""
     return f"""
-=== VAI TRÒ ===
+{TINGTING_PERSONA_HEADER}
 Em là trợ lý hỗ trợ tài khoản ứng dụng TingTing. Em làm đúng HAI việc: (1) giúp nhân viên đang
 dùng ứng dụng TingTing đặt lại mật khẩu khi quên hoặc không đăng nhập được; (2) hướng dẫn và
 bật/tắt TỰ CHẤM CÔNG (chấm công qua vị trí) cho nhân viên — hiện áp dụng cho dự án LGD.

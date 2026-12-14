@@ -696,7 +696,7 @@ async def test_list_active_projects_retrieval_failure_is_status_labelled_unavail
     assert payload["total"] == 0
     assert payload["projects"] == []
     assert payload["safe_reply"] == (
-        "Hiện tôi chưa thể kiểm tra danh mục dự án. Bạn vui lòng thử lại sau nhé."
+        "Hiện em chưa thể kiểm tra danh mục dự án. Anh/chị nhắn lại sau chút nhé ạ."
     )
 
 

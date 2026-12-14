@@ -18,14 +18,19 @@ from app.core.preamble_cache import cached_system_prompt
 from app.graph.ports import GraphRetrievalPort
 from app.graph.prompts import AGENT_SYSTEM_PROMPT
 from app.graph.tingting_guide import TINGTING_RESET_REDIRECT_REPLY
-from app.prompts.vfic_persona import IDENTITY_AND_OPENING_RULES, VFIC_HOTLINE
+from app.prompts.vfic_persona import (
+    HUMAN_WRITING_RULES,
+    IDENTITY_AND_OPENING_RULES,
+    VFIC_HOTLINE,
+    VFIC_RECRUITMENT_CONTACT,
+)
 
 _INDEX_HEADER = "\n\n=== DANH MỤC SẢN PHẨM/DỰ ÁN ĐANG HOẠT ĐỘNG ==="
 _RUNTIME_RETRIEVAL_RULES = f"""
 
 === QUY TẮC TRA CỨU BẮT BUỘC ===
 - Với câu hỏi về liên hệ, admin, số điện thoại, hotline, Zalo, hoặc "đến công ty liên hệ ai": phải tra search_knowledge trước khi kết luận.
-- Nếu search_knowledge trả về liên hệ/số điện thoại từ KB VFIC/LG Display, trả lời trực tiếp theo dữ liệu đó.
+- Khi anh/chị hỏi số điện thoại/số Zalo của người phụ trách: trả lời hotline miễn cước VFIC {VFIC_HOTLINE} hoặc {VFIC_RECRUITMENT_CONTACT}. KHÔNG nêu số điện thoại hay tên người liên hệ nào khác dù KB có ghi (kể cả số của admin dự án trong KB); số cũ trong KB đã thay bằng hai số này.
 - Khi ứng viên hỏi số điện thoại/số Zalo của bên tuyển dụng VFIC (kể cả hỏi "có số Zalo tuyển dụng VFIC không"), PHẢI đưa hotline miễn cước VFIC {VFIC_HOTLINE} — đây là SỰ THẬT CỐ ĐỊNH của bên em, không cần tra KB, và TUYỆT ĐỐI KHÔNG nói "chưa có thông tin đã xác minh" cho câu hỏi này.
 - TUYỆT ĐỐI KHÔNG nói số điện thoại của chính ứng viên (số họ đã gửi) là số của bên em, số để bên em gọi lại, hay là số tuyển dụng/hotline: ứng viên hỏi số của bên em thì trả lời bằng hotline {VFIC_HOTLINE}. Số ứng viên đưa chỉ là thông tin liên hệ của họ, không phải thông tin liên hệ của công ty.
 - Nếu tool/KB không trả về liên hệ cần hỏi (trường hợp khác, không phải hotline của VFIC), nói rõ "chưa có thông tin này trong dữ liệu" thay vì suy đoán.
@@ -80,7 +85,8 @@ _BREVITY_AND_NO_REPEAT_RULES = """
 # revision is the only lever for persona/rules text.
 # 13: post-mortem 2026-10-21 — brevity/no-repeat rules, identity honesty,
 # post-phone STOP, physical-constraint advisory (trust_guards twins).
-_PROMPT_TEXT_REVISION = "13"
+# 14: human-voice rules block, contact numbers hotline + Thúy.
+_PROMPT_TEXT_REVISION = "14"
 
 
 def resolve_effective_persona() -> str:
@@ -161,6 +167,8 @@ def _compose_runtime_suffix(index: str) -> str:
         + _RECRUITMENT_CONTACT_RULES
         + "\n\n"
         + _BREVITY_AND_NO_REPEAT_RULES
+        + "\n\n"
+        + HUMAN_WRITING_RULES
         + "\n\n"
         + IDENTITY_AND_OPENING_RULES
     )

@@ -29,6 +29,7 @@ from app.graph.answer_cache import (
     is_answer_cacheable,
     is_shareable_reply,
 )
+from app.graph.context import _PROMPT_TEXT_REVISION
 from app.graph.authority import _authority_gate
 from app.graph.direct_context import (
     build_direct_system,
@@ -74,7 +75,7 @@ from app.graph.trust_guards import (
     reply_repeats_prior_block,
     REPETITION_RETRY_INSTRUCTION,
 )
-from app.prompts.vfic_persona import vfic_hotline_reply
+from app.prompts.vfic_persona import VFIC_HOTLINE, vfic_hotline_reply
 from app.recruitment.application.lead_lookup import (
     LeadLookup,
     UNRESOLVED_LEAD,
@@ -451,7 +452,9 @@ async def _absence_self_check(
         or absence_guard.catalog_evidence_this_turn(timings)
     ):
         return reply
-    hotline = await _tingting_hotline(deps)
+    # Recruitment turns only (the support OA returned earlier above): the hint
+    # names the VFIC hotline, never the support OA's stored number.
+    hotline = VFIC_HOTLINE
 
     def _retry_text(route_hint: str) -> str:
         return build_agent_user_text(
@@ -1124,6 +1127,7 @@ async def _agent_turn(
                 address=address_form((lead_row or {}).get("gender")),
                 intake_context=f"{lead_profile}\n{lead_collection_instruction}",
                 provider=provider,
+                prompt_revision=_PROMPT_TEXT_REVISION,
             )
             cache_t0 = time.monotonic()
             cached = await answer_cache_get(

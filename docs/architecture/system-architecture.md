@@ -249,7 +249,13 @@ prompt for the agent lane and `app/graph/direct_context.py` for the direct-conte
 lane; both append `IDENTITY_AND_OPENING_RULES` after the persona body, so the
 rule that the bot never presents itself as an AI, never opens with a
 self-introduction, and never asks for a mobile number before delivering real
-value cannot be lost by refactoring either lane.
+value cannot be lost by refactoring either lane. Both also append
+`HUMAN_WRITING_RULES` (same module) immediately before it: the bot writes as a
+human consultant texting one person — no staged openers, connector dashes,
+forced triads, bold labels or emoji layout. Enforcement is prompt-only plus a
+deterministic cleanup at the send boundary
+(`strip_ai_slop_decorations` in `app/graph/think_strip.py`); there is no second
+LLM pass.
 
 ```
 Candidate ──► Zalo ──► POST /webhooks/zalo/{chatbot,oa}
@@ -1420,6 +1426,15 @@ What survives is the reactive half:
 Outbound escalation uses the code-authored hotline reply
 (`vfic_hotline_reply()` in `app/prompts/vfic_persona.py`) on the gated lane,
 which hands off to a human rather than queuing a later turn.
+
+On the recruitment channels a reply may state exactly two phone numbers — the
+VFIC hotline and the recruitment contact (`VFIC_HOTLINE` and
+`VFIC_RECRUITMENT_CONTACT` in the same module) — besides the candidate's own
+number. `block_other_staff_phones` in `app/graph/grounding.py` enforces this
+after generation in the agent loop and on the progressive first bubble: any
+other number is rewritten once by the model and the turn is suppressed on a
+second attempt, so a stale staff number still present in KB text cannot reach a
+candidate. The TingTing support OA keeps its own DB-stored hotline and is exempt.
 
 ---
 

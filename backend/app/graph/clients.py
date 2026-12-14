@@ -45,8 +45,10 @@ from app.graph.embedders import build_embedder as build_embedder
 from app.graph.grounding import (
     _UngroundedContact,
     active_project_safe_reply as _active_project_safe_reply,
+    block_other_staff_phones,
     ground_reply as _ground_reply,
 )
+from app.prompts.vfic_persona import VFIC_HOTLINE, VFIC_RECRUITMENT_CONTACT
 from app.graph.income_contract import safe_reply_from
 from app.graph.llm_observability import _record_llm_429, _record_llm_latency
 from app.graph.llm_observability import (
@@ -77,6 +79,7 @@ from app.graph.think_strip import (
     extract_text_tool_calls,
     strip_provider_artifacts,
 )
+from app.graph.tingting_guide import TINGTING_PERSONA_HEADER
 from app.graph.schemas import _dispatch_tool
 from app.graph.usage import record_token_usage as _record_token_usage
 
@@ -129,6 +132,22 @@ class _RoundResult(NamedTuple):
     queue_ms: int
     model_ms: int
     total_ms: int
+
+
+def _serves_tingting_support(turn: "_AgentTurn") -> bool:
+    """Whether the turn runs on the TingTing support OA.
+
+    That OA speaks its own persona (which opens with ``TINGTING_PERSONA_HEADER``)
+    and quotes its own DB-stored hotline, so the recruitment-only contact guard
+    must leave its replies alone.
+    """
+    return TINGTING_PERSONA_HEADER in turn.system
+
+
+# The two phone numbers a recruitment reply may state. They are fixed facts the
+# model is told about, not KB data, so the evidence check must accept them even
+# when no tool result carried them.
+_RECRUITMENT_FIXED_CONTACTS = f"{VFIC_HOTLINE}\n{VFIC_RECRUITMENT_CONTACT}"
 
 
 class _AgentTurn:
@@ -496,9 +515,10 @@ class MiniMaxAgent:
                         content=(
                             "KẾT QUẢ TRA CỨU KB CHỦ ĐỘNG CHO CÂU HỎI LIÊN HỆ/ADMIN/SỐ ĐIỆN THOẠI:\n"
                             f"{prefetched}\n\n"
-                            "Nếu kết quả có liên hệ hoặc số điện thoại từ KB, "
-                            "hãy trả lời trực tiếp theo dữ liệu đó. "
-                            "Nếu không có, mới nói chưa có thông tin trong dữ liệu."
+                            "Nếu kết quả có địa chỉ hoặc giờ làm việc, hãy trả lời theo dữ liệu đó. "
+                            "Khi anh/chị hỏi SỐ ĐIỆN THOẠI: chỉ trả lời hotline VFIC "
+                            f"{VFIC_HOTLINE} hoặc {VFIC_RECRUITMENT_CONTACT}, không nêu số nào khác "
+                            "trong KB. Nếu không có, mới nói chưa có thông tin trong dữ liệu."
                         )
                     )
                 )
@@ -1199,7 +1219,14 @@ class MiniMaxAgent:
         return composed
 
     async def _ground_or_repair(self, turn: _AgentTurn, reply: str) -> str:
-        """Ground ``reply``; on an invented contact, one model rewrite round.
+        """Ground ``reply``; on a forbidden contact, one model rewrite round.
+
+        Two guards run in order on a recruitment turn. ``block_other_staff_phones``
+        refuses any phone number other than the hotline, the recruitment contact
+        and the candidate's own, because a stale staff number the KB still
+        carries would pass the evidence check below. ``ground_reply`` then
+        refuses any channel the evidence never had. The support OA skips the
+        first guard (its hotline is DB-stored).
 
         The contact guard never substitutes code-authored prose: a violation
         asks the model to rewrite without the offending channel, and a second
@@ -1217,10 +1244,24 @@ class MiniMaxAgent:
                     turn.metrics["answer_completion_failure"] = "output_cap_exhausted"
                 return ""
             return await self._rewrite_cut_answer(turn)
-        grounded = _ground_reply(
-            reply,
-            turn.tool_results,
-            allowed_text=turn.contact_evidence,
+        support_oa = _serves_tingting_support(turn)
+        staff_phone: str | _UngroundedContact = (
+            reply
+            if support_oa
+            else block_other_staff_phones(reply, candidate_text=turn.user_text)
+        )
+        grounded = (
+            staff_phone
+            if isinstance(staff_phone, _UngroundedContact)
+            else _ground_reply(
+                reply,
+                turn.tool_results,
+                allowed_text=(
+                    turn.contact_evidence
+                    if support_oa
+                    else f"{turn.contact_evidence}\n{_RECRUITMENT_FIXED_CONTACTS}"
+                ),
+            )
         )
         if not isinstance(grounded, _UngroundedContact):
             return grounded
@@ -1228,17 +1269,24 @@ class MiniMaxAgent:
             return ""
         turn.contact_repair_depth += 1
         channels = ", ".join(grounded.channels)
-        turn.messages.append(
-            SystemMessage(
-                content=(
-                    "Câu trả lời vừa rồi nêu liên hệ không có trong dữ liệu: "
-                    f"{channels}. Viết lại câu trả lời cho ứng viên, KHÔNG nêu số điện "
-                    "thoại, email, địa chỉ hay người liên hệ nào không có trong dữ liệu "
-                    "công cụ. Nếu cần liên hệ, hãy xin số điện thoại của ứng viên để em "
-                    "liên hệ lại."
-                )
+        if isinstance(staff_phone, _UngroundedContact):
+            # The evidence held the staff number, so "not in the data" would be
+            # false: the rewrite names the two approved numbers instead.
+            instruction = (
+                "Câu trả lời vừa rồi nêu số điện thoại không được phép gửi: "
+                f"{channels}. Viết lại câu trả lời cho ứng viên; nếu cần liên hệ chỉ nêu "
+                f"hotline VFIC {VFIC_HOTLINE} hoặc {VFIC_RECRUITMENT_CONTACT}, không nêu số "
+                "hay tên người liên hệ nào khác."
             )
-        )
+        else:
+            instruction = (
+                "Câu trả lời vừa rồi nêu liên hệ không có trong dữ liệu: "
+                f"{channels}. Viết lại câu trả lời cho ứng viên, KHÔNG nêu số điện "
+                "thoại, email, địa chỉ hay người liên hệ nào không có trong dữ liệu "
+                "công cụ. Nếu cần liên hệ, hãy xin số điện thoại của ứng viên để em "
+                "liên hệ lại."
+            )
+        turn.messages.append(SystemMessage(content=instruction))
         turn.schemas = []
         turn.iterations_remaining = 1
         # The rewrite is standalone: without this the joined answer would still

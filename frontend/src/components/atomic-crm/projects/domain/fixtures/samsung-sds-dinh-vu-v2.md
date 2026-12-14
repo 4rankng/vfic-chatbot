@@ -37,8 +37,8 @@ contact_persons:
   - name: "Mr. Vũ Công Toàn"
     phone: "0901500098"
     role: "Đón tiếp nhận việc & tiếp nhận trả đồ, giải quyết thủ tục nghỉ việc"
-  - name: "Ms. Minh Anh"
-    phone: "0372294135"
+  - name: "Ms. Thúy"
+    phone: "0362248159"
     role: "Tiếp nhận trả đồ bảo hộ, giải quyết thủ tục nghỉ việc"
 office_location: "Số 07 - 08 MANHATTAN, Khu đô thị Vinhomes Imperia, Phường Thượng Lý, Quận Hồng Bàng, TP. Hải Phòng"
 last_updated: "2026-09-30"
@@ -273,7 +273,7 @@ last_updated: "2026-09-30"
 - **Cán bộ tiếp nhận trả đồ bảo hộ & giải quyết thủ tục nghỉ việc:**
   - **Mr. Trần Hữu Minh Thái** – Số điện thoại / Zalo: `0394.765.767`
   - **Mr. Vũ Công Toàn** – Số điện thoại / Zalo: `0901.500.098`
-  - **Ms. Minh Anh** – Số điện thoại / Zalo: `0372.294.135`
+  - **Ms. Thúy** – Số điện thoại / Zalo: `0362.248.159`
 - **Địa chỉ văn phòng công ty (Văn phòng Việt Pháp - VFIC):**
   - Số 07 - 08 MANHATTAN, Khu đô thị Vinhomes Imperia, Phường Thượng Lý, Quận Hồng Bàng, TP. Hải Phòng.
 - **Thời gian làm việc văn phòng:** Từ 08h00 đến 17h30, Thứ 2 đến Thứ 6 hàng tuần.
