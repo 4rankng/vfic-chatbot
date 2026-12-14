@@ -307,7 +307,7 @@ async def _apply(
             revision_no=int(latest or 0) + 1,
             status=KnowledgeCategoryRevisionStatus.STAGED,
             source_filename=expected_filename,
-            source_yaml=_source_markdown(document),
+            source_markdown=_source_markdown(document),
             normalized_payload=document.model_dump(mode="json"),
             content_sha256=expected_checksum,
             created_by=admin.id,

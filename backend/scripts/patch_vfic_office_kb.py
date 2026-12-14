@@ -100,7 +100,7 @@ async def _patch_category(
         revision_no=int(latest or 0) + 1,
         status=KnowledgeCategoryRevisionStatus.STAGED,
         source_filename=SOURCE_FILENAME,
-        source_yaml=_source_markdown(document.model_dump(mode="json", exclude_none=True)),
+        source_markdown=_source_markdown(document.model_dump(mode="json", exclude_none=True)),
         normalized_payload=document.model_dump(mode="json"),
         content_sha256=category_checksum(document),
         created_by=admin_id,
